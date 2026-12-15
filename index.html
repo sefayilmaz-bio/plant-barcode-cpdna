@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KloroBarkod — Bitki DNA Barkodlama (rbcL / matK / ITS2), K2P Mesafe &amp; UPGMA Filogeni</title>
+  <meta name="description" content="Client-side plant DNA barcoding & systematics workbench: rbcL, matK, and ITS2 multi-FASTA analysis, Kimura 2-Parameter (K2P) / JC69 distance matrices, UPGMA dendrogram & Newick export, and query species identification." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <path d="M5 7H13V13H21" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M5 19H10V13" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="21" cy="13" r="2.2" fill="#38bdf8" />
+          <circle cx="5" cy="7" r="2" fill="#4ade80" />
+          <circle cx="5" cy="19" r="2" fill="#fbbf24" />
+        </svg>
+      </div>
+      <div>
+        <h1>KloroBarkod</h1>
+        <p class="subtitle">Bitki DNA Barkodlama (rbcL · matK · ITS2) · K2P Evrimsel Mesafe, UPGMA Filogeni &amp; Tür Tanımlama</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <select id="presetSelect" class="select-compact" aria-label="Örnek bitki barkod veri seti">
+        <option value="lamiaceae_rbcl">Akdeniz / Anadolu Lamiaceae (rbcL, 8 tür)</option>
+        <option value="poaceae_matk">Poaceae Tahıllar (matK, 7 tür)</option>
+        <option value="solanaceae_its2">Solanaceae Türleri (ITS2, 7 tür)</option>
+      </select>
+      <button type="button" id="btnLoadSample" class="btn btn-primary">Örnek Barkod Yükle</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Multi-FASTA Reference & Query -->
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>1. Hizalı Bitki Barkodları (Multi-FASTA)</h2>
+          <span class="badge" id="taxaCountBadge">0 takson</span>
+        </div>
+        <label class="sr-only" for="fastaInput">Hizalı bitki barkod dizileri</label>
+        <textarea id="fastaInput" class="code-area" rows="8" spellcheck="false" placeholder=">Lavandula_angustifolia&#10;ATGTCACCACAAACAGAGACT..."></textarea>
+
+        <div class="panel-head sub-head">
+          <h2>2. Bilinmeyen Sorgu Örneği (Best-Close-Match)</h2>
+          <span class="badge badge-amber" id="queryLenBadge">Opsiyonel</span>
+        </div>
+        <label class="sr-only" for="queryInput">Bilinmeyen bitki barkod dizisi</label>
+        <textarea id="queryInput" class="code-area" rows="3" spellcheck="false" placeholder=">Bilinmeyen_Bitki_Ornegi&#10;Tanımlamak için tek bir barkod sekansı yapıştırın..."></textarea>
+
+        <div class="panel-head sub-head">
+          <h2>3. Evrimsel Mesafe Modeli</h2>
+        </div>
+
+        <div class="field">
+          <label for="modelSelect">Nükleotid İkame Modeli</label>
+          <select id="modelSelect" class="select-full">
+            <option value="k2p">Kimura 2-Parameter (K2P, 1980 — Barkod Standardı)</option>
+            <option value="jc69">Jukes–Cantor (JC69)</option>
+            <option value="pdist">Ham p-Mesafesi (Oran)</option>
+          </select>
+        </div>
+
+        <div id="inputAlert" class="alert hidden" role="alert"></div>
+        <button type="button" id="btnAnalyze" class="btn btn-accent">Mesafe Matrisi &amp; UPGMA Ağacı Oluştur</button>
+      </section>
+
+      <!-- Query Identification Results -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Sorgu Tür Tanımlama (En Yakın Eşleşmeler)</h2>
+          <span class="badge" id="bestMatchBadge">—</span>
+        </div>
+        <div id="queryMatchList" class="match-list"></div>
+      </section>
+    </aside>
+
+    <!-- Right Column: KPIs, UPGMA Tree, Distance Matrix, Newick & Polymorphic Sites -->
+    <section class="main-col">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">Takson &amp; Barkod Uzunluğu</span>
+          <strong class="kpi-val" id="kpiTaxaLen">—</strong>
+          <span class="kpi-sub" id="kpiGC">Ortalama GC: —</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Değişken / Bilgi Verici Bölge</span>
+          <strong class="kpi-val" id="kpiVarSites">—</strong>
+          <span class="kpi-sub" id="kpiParsimony">Parsimoni bilgi verici: —</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Ortalama Mesafe &amp; Ti/Tv</span>
+          <strong class="kpi-val" id="kpiMeanDist">—</strong>
+          <span class="kpi-sub" id="kpiTiTv">Ortalama Ti/Tv: —</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label" id="kpiQueryModelLbl">Sorgu En Yakın Tür (K2P)</span>
+          <strong class="kpi-val" id="kpiBestQuery">—</strong>
+          <span class="kpi-sub" id="kpiQueryIdent">Özdeşlik: —</span>
+        </div>
+      </div>
+
+      <!-- UPGMA Tree Canvas -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>UPGMA Filogenetik Dendrogramı</h2>
+          <div class="export-row">
+            <button type="button" id="btnExportPNG" class="btn btn-outline btn-sm">PNG İndir</button>
+            <button type="button" id="btnExportCSV" class="btn btn-outline btn-sm">CSV İndir</button>
+            <button type="button" id="btnExportNWK" class="btn btn-outline btn-sm">Newick (.nwk)</button>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="treeCanvas" width="880" height="360" aria-label="UPGMA filogenetik ağaç dendrogramı"></canvas>
+        </div>
+        <p class="caption">Düğüm yükseklikleri seçili evrimsel mesafe modelinden (K2P / JC69 / p-dist) ultrametrik UPGMA kümelemesi ile hesaplanır.</p>
+      </section>
+
+      <!-- Pairwise Distance Matrix Heatmap + Newick -->
+      <div class="bottom-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>İkili Evrimsel Mesafe Matrisi</h2>
+            <span class="badge badge-muted" id="matrixModelBadge">K2P</span>
+          </div>
+          <div id="distMatrixWrap" class="table-scroll"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Newick Ağaç Çıktısı &amp; Değişken Pozisyonlar</h2>
+          </div>
+          <div class="newick-label">Newick Formatı:</div>
+          <pre id="newickOut" class="newick-pre">—</pre>
+          <div class="newick-label" style="margin-top:10px;">İlk 24 Değişken Nükleotid Pozisyonu:</div>
+          <div id="snpStrip" class="snp-strip"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>KloroBarkod · Kimura 2-Parameter (1980) · Jukes–Cantor (1969) · UPGMA Filogeni · © 2026 Sefa Yılmaz · Tüm Hakları Saklıdır (All Rights Reserved)</span>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
